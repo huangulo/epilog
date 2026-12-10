@@ -1,0 +1,12 @@
+services:
+  epilog:
+    build: .
+    image: epilog:latest
+    container_name: epilog
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # Put Pangolin (or any reverse proxy with HTTPS) in front of this port.
+      - "8090:8090"
+    volumes:
+      - ./pb_data:/app/pb_data
