@@ -8,7 +8,8 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /epilog .
 
 # ---- run
 FROM alpine:3.22
-RUN apk add --no-cache ca-certificates tzdata && adduser -D -u 1000 epilog
+RUN apk add --no-cache ca-certificates tzdata && adduser -D -u 1000 epilog \
+ && mkdir -p /app/pb_data && chown epilog:epilog /app/pb_data
 COPY --from=build /epilog /usr/local/bin/epilog
 USER epilog
 WORKDIR /app

@@ -25,6 +25,7 @@ Everyone signs in with their own username and password, so every entry shows who
 ```bash
 git clone https://github.com/<you>/epilog.git && cd epilog
 cp .env.example .env          # edit if you want SharePoint or alerts
+mkdir -p pb_data && sudo chown 1000:1000 pb_data   # the container runs as user 1000
 docker compose up -d --build
 ```
 
