@@ -18,7 +18,7 @@ import (
 //
 //	ALERT_WEBHOOK_URL     where to POST (alerts are off when empty)
 //	ALERT_WEBHOOK_SECRET  optional, sent as the X-EpiLog-Secret header
-//	ALERT_TYPES           comma-separated event types to send (default "convulsion")
+//	ALERT_TYPES           comma-separated event types to send (default "crisis")
 //	APP_URL               public URL of the app, used for the link in the alert
 func registerAlerts(app core.App) {
 	hookURL := strings.TrimSpace(os.Getenv("ALERT_WEBHOOK_URL"))
@@ -26,7 +26,7 @@ func registerAlerts(app core.App) {
 		return
 	}
 	secret := os.Getenv("ALERT_WEBHOOK_SECRET")
-	types := strings.Split(envDefault("ALERT_TYPES", "convulsion"), ",")
+	types := strings.Split(envDefault("ALERT_TYPES", "crisis"), ",")
 	for i := range types {
 		types[i] = strings.TrimSpace(types[i])
 	}
@@ -44,6 +44,7 @@ func registerAlerts(app core.App) {
 			"started_at":   r.GetDateTime("started_at").String(),
 			"duration_sec": r.GetFloat("duration_sec"),
 			"count":        r.GetInt("count"),
+			"convulsed":    r.GetBool("convulsed"),
 			"location":     r.GetString("location"),
 			"triggers":     r.GetStringSlice("triggers"),
 			"description":  r.GetString("description"),

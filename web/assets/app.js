@@ -34,7 +34,7 @@ function h(tag, attrs, ...kids) {
 
 const ICONS = {
   absence: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
-  convulsion: '<path d="M3 12h4l2-6 4 12 2-6h6"/>',
+  crisis: '<path d="M3 12h4l2-6 4 12 2-6h6"/>',
   myoclonic: '<path d="M4 16l4-8 4 8 4-8 4 8"/>',
   aura: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/>',
   other: '<circle cx="12" cy="12" r="1"/><circle cx="6" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>',
@@ -319,7 +319,7 @@ const routes = [
   [/^\/login$/, viewLogin, true],
   [/^\/$/, viewHome],
   [/^\/timer$/, viewTimer],
-  [/^\/log\/(absence|convulsion|other)$/, (type) => viewEventForm({ type })],
+  [/^\/log\/(absence|crisis|other)$/, (type) => viewEventForm({ type })],
   [/^\/log\/dose$/, () => viewDoseForm()],
   [/^\/log\/screen$/, () => viewScreenForm()],
   [/^\/log\/appointment$/, () => viewApptForm()],
@@ -440,7 +440,7 @@ async function viewHome() {
     h("header", { class: "top" }, h("div", { class: "grow" }, childSwitcher())),
     h("h2", { style: "margin-top:4px" }, t("whatHappened")),
     h("div", { class: "logs" },
-      h("button", { class: "logbtn t-convulsion wide", onclick: () => go("/timer") }, icon("convulsion"), t("convulsion")),
+      h("button", { class: "logbtn t-crisis wide", onclick: () => go("/timer") }, icon("crisis"), t("crisis")),
       logBtn("absence", "/log/absence"),
       logBtn("dose", "/log/dose"),
       logBtn("screen", "/log/screen"),
@@ -454,6 +454,14 @@ async function viewHome() {
     h("h2", {}, t("recent")),
     await recentList(),
     navBar("/"));
+}
+
+// Doses are expected only from the first dose on (or from when the medicine was added).
+function firstDose(med) {
+  const d = fromPB(med.started_on || med.created);
+  // older entries stored only a date at 12:00 UTC: treat them as the start of that day
+  if (med.started_on && /12:00:00\.000Z$/.test(med.started_on)) return startOfDay(d);
+  return d;
 }
 
 function scheduleFor(med) {
@@ -470,7 +478,10 @@ function dosesTodayCard(doses, now) {
   }
   const day = localDay(now);
   for (const med of active) {
+    const first = firstDose(med);
     for (const slot of scheduleFor(med)) {
+      const due = new Date(now); due.setHours(+slot.slice(0, 2), +slot.slice(3), 0, 0);
+      if (due < first && !doses.find((d) => d.medication === med.id && d.slot === slot && d.day === day)) continue;
       const done = doses.find((d) => d.medication === med.id && d.slot === slot && d.day === day);
       const row = h("div", { class: "doserow" },
         h("div", { class: "main" },
@@ -504,7 +515,7 @@ function dosesTodayCard(doses, now) {
 function summarize(col, r) {
   if (col === "events") {
     const bits = [fmtDuration(r.duration_sec), r.location ? t(r.location) : "", r.description].filter(Boolean);
-    return { kind: r.type, title: t(r.type) + (r.count > 1 ? ` ×${r.count}` : ""), sub: bits.join(" · "), date: fromPB(r.started_at), video: !!(r.video || r.video_remote_id) };
+    return { kind: r.type, title: typeLabel(r), sub: bits.join(" · "), date: fromPB(r.started_at), video: !!(r.video || r.video_remote_id) };
   }
   if (col === "doses") {
     const m = medById(r.medication);
@@ -515,6 +526,10 @@ function summarize(col, r) {
     return { kind: "screen", title: `${t("screen")} · ${r.minutes} ${t("minutes")}`, sub: [r.device ? t(r.device) : "", r.notes].filter(Boolean).join(" · "), date: fromPB(r.started_at) };
   }
   return { kind: "appointment", title: [r.specialty, r.doctor].filter(Boolean).join(" · ") || t("appointment"), sub: [t(r.status), r.place].filter(Boolean).join(" · "), date: fromPB(r.date) };
+}
+
+function typeLabel(e) {
+  return t(e.type) + (e.type === "crisis" && e.convulsed ? ` · ${t("withConvulsions")}` : "") + (e.count > 1 ? ` ×${e.count}` : "");
 }
 
 const DATE_FIELD = { events: "started_at", doses: "taken_at", screen_time: "started_at", appointments: "date" };
@@ -603,7 +618,7 @@ function loggedInfo(r) {
   return h("p", { class: "muted small" }, [fmtDate(fromPB(r.created)), fmtTime(fromPB(r.created)), who ? `${t("loggedBy")} ${who}` : ""].join(" "));
 }
 
-// ------------------------------------------------------------------ convulsion timer
+// ------------------------------------------------------------------ crisis timer
 function viewTimer() {
   const KEY = "timerStart";
   let start = +localStorage.getItem(KEY) || 0;
@@ -641,7 +656,7 @@ function viewTimer() {
       const startedAt = new Date(start), dur = (Date.now() - start) / 1000;
       localStorage.removeItem(KEY);
       clearInterval(tick);
-      viewEventForm({ type: "convulsion", startedAt, duration: Math.round(dur), file: pendingVideo });
+      viewEventForm({ type: "crisis", startedAt, duration: Math.round(dur), file: pendingVideo });
     }
   });
   // Recording while the timer runs: the clock keeps counting from the start time.
@@ -658,7 +673,7 @@ function viewTimer() {
   window.addEventListener("hashchange", () => clearInterval(tick), { once: true });
   mount(topBar(t("timerTitle"), { back: "/" }),
     h("div", { class: "timer" }, label, clock, warn, btn, rec),
-    h("button", { class: "btn ghost block", onclick: () => { localStorage.removeItem(KEY); clearInterval(tick); go("/log/convulsion"); } }, t("logPast")));
+    h("button", { class: "btn ghost block", onclick: () => { localStorage.removeItem(KEY); clearInterval(tick); go("/log/crisis"); } }, t("logPast")));
   paint();
 }
 
@@ -670,7 +685,8 @@ function viewEventForm({ type, record = null, startedAt = null, duration = null,
   const typeChips = otherTypes.includes(type) ? chipGroup(otherTypes, r.type || type) : null;
   const when = whenInput(fromPB(r.started_at) || startedAt || new Date());
   const count = stepper(r.count || 1);
-  const dur = durationInput(r.duration_sec || duration || 0, type === "absence" ? [5, 10, 15, 20, 30] : null);
+  const dur = durationInput(r.duration_sec || duration || 0, type === "absence" ? [3, 4, 5] : null);
+  const convulsed = type === "crisis" ? chipGroup(["yes", "no"], record ? (r.convulsed ? "yes" : "no") : "") : null;
   const loc = chipGroup(["home", "school", "outside", "other"], r.location || "");
   const trig = chipGroup(["poor_sleep", "missed_dose", "screens", "flashing_lights", "fever_illness", "stress", "hunger", "other"], r.triggers || [], { multi: true });
   const desc = h("textarea", { placeholder: t("descriptionHint") }, r.description || "");
@@ -688,7 +704,8 @@ function viewEventForm({ type, record = null, startedAt = null, duration = null,
   const form = h("form", {},
     typeChips ? field(t("whatHappened"), typeChips.el) : null,
     field(t("when"), when.el),
-    type !== "convulsion" ? field(t("count"), count.el, t("countHelp")) : null,
+    type !== "crisis" ? field(t("count"), count.el, t("countHelp")) : null,
+    convulsed ? field(t("convulsedQ"), convulsed.el) : null,
     field(t("duration"), dur.el),
     field(t("location"), loc.el),
     field(t("triggers"), trig.el),
@@ -709,7 +726,8 @@ function viewEventForm({ type, record = null, startedAt = null, duration = null,
       type: finalType,
       started_at: toPB(startedDate),
       duration_sec: dur.get(),
-      count: type === "convulsion" ? 1 : count.get(),
+      count: type === "crisis" ? 1 : count.get(),
+      convulsed: finalType === "crisis" && convulsed ? convulsed.get() === "yes" : false,
       location: loc.get(),
       triggers: trig.get(),
       description: desc.value.trim(),
@@ -898,7 +916,7 @@ async function viewMedForm(id) {
   };
   (Array.isArray(r.times) ? r.times : []).forEach(addTime);
   const active = h("input", { type: "checkbox", checked: r.active, style: "width:24px;height:24px" });
-  const started = h("input", { type: "date", value: r.started_on ? r.started_on.slice(0, 10) : "" });
+  const started = h("input", { type: "datetime-local", value: r.started_on ? toLocalInput(fromPB(r.started_on)) : "" });
   const notes = h("textarea", {}, r.notes || "");
   const saveBtn = h("button", { class: "btn", type: "submit" }, t("save"));
   const form = h("form", {},
@@ -906,14 +924,14 @@ async function viewMedForm(id) {
     h("div", { class: "row" }, h("div", { class: "grow" }, field(t("doseAmount"), dose)), h("div", { class: "grow" }, field(t("unit"), unit))),
     field(t("times"), h("div", {}, timesBox, h("button", { type: "button", class: "btn ghost", style: "margin-top:8px", onclick: () => addTime("") }, icon("plus"), t("addTime")))),
     h("label", { class: "row field" }, active, t("active")),
-    field(t("startedOn"), started), field(t("notes"), notes),
+    field(t("startedOn"), started, t("startedOnHint")), field(t("notes"), notes),
     primaryActions(saveBtn),
     id !== "new" ? h("button", { type: "button", class: "btn danger block", style: "margin-top:8px", onclick: () => confirmDelete("medications", r, () => go("/meds")) }, t("delete")) : null);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const times = [...timesBox.querySelectorAll("input")].map((i) => i.value).filter(Boolean).sort();
     const data = { child: r.child || state.childId, name: name.value.trim(), dose: +dose.value || 0, unit: unit.value.trim(), times, active: active.checked,
-      started_on: started.value ? `${started.value} 12:00:00.000Z` : "", notes: notes.value.trim() };
+      started_on: started.value ? toPB(fromLocalInput(started.value)) : "", notes: notes.value.trim() };
     saveBtn.disabled = true;
     try {
       id === "new" ? await pb.collection("medications").create(data) : await pb.collection("medications").update(id, data);
@@ -1014,8 +1032,9 @@ function reportContent({ start, end, days, events, doses, screens, appts, upcomi
   const c = child() || {};
   const out = [];
   const absences = events.filter((e) => e.type === "absence").reduce((s, e) => s + (e.count || 1), 0);
-  const convulsions = events.filter((e) => e.type === "convulsion").reduce((s, e) => s + (e.count || 1), 0);
-  const others = events.filter((e) => !["absence", "convulsion"].includes(e.type)).reduce((s, e) => s + (e.count || 1), 0);
+  const crises = events.filter((e) => e.type === "crisis").length;
+  const convulsed = events.filter((e) => e.type === "crisis" && e.convulsed).length;
+  const others = events.filter((e) => !["absence", "crisis"].includes(e.type)).reduce((s, e) => s + (e.count || 1), 0);
   const eventDays = new Set(events.map((e) => localDay(fromPB(e.started_at))));
   const freeDays = days - eventDays.size;
   const avg = (type) => {
@@ -1036,11 +1055,12 @@ function reportContent({ start, end, days, events, doses, screens, appts, upcomi
   const kv = (label, value) => h("div", {}, h("b", {}, String(value)), h("span", {}, label));
   out.push(h("div", { class: "kv" },
     kv(t("totalAbsences"), absences),
-    kv(t("totalConvulsions"), convulsions),
+    kv(t("totalCrises"), crises),
+    kv(t("crisesConvulsed"), crises ? `${convulsed} / ${crises}` : "0"),
     kv(t("otherEvents"), others),
     kv(t("seizureFreeDays"), `${freeDays} / ${days}`),
     kv(`${t("avgDuration")} · ${t("absence")}`, fmtDuration(avg("absence")) || "–"),
-    kv(`${t("avgDuration")} · ${t("convulsion")}`, fmtDuration(avg("convulsion")) || "–")));
+    kv(`${t("avgDuration")} · ${t("crisis")}`, fmtDuration(avg("crisis")) || "–")));
 
   // weekly chart
   out.push(h("h2", {}, t("perWeek")), weeklyChart(events, start, end));
@@ -1061,13 +1081,13 @@ function reportContent({ start, end, days, events, doses, screens, appts, upcomi
   const rows = active.map((m) => {
     const slots = scheduleFor(m);
     // count from when the medicine was started (or added to the app), not before
-    const since = startOfDay(fromPB(m.started_on || m.created));
-    const from = new Date(Math.max(start, since));
+    const first = firstDose(m);
+    const from = new Date(Math.max(start, startOfDay(first)));
     let expected = 0;
     for (let d = startOfDay(from); d <= today; d = addDays(d, 1)) {
       for (const s of slots) {
         const due = new Date(d); due.setHours(+s.slice(0, 2), +s.slice(3), 0, 0);
-        if (due <= end) expected++;
+        if (due <= end && due >= first) expected++;
       }
     }
     const mine = doses.filter((d) => d.medication === m.id);
@@ -1113,7 +1133,7 @@ function reportContent({ start, end, days, events, doses, screens, appts, upcomi
         const d = fromPB(e.started_at);
         return h("tr", {},
           h("td", {}, `${fmtDate(d)} ${fmtTime(d)}`),
-          h("td", {}, t(e.type) + (e.count > 1 ? ` ×${e.count}` : ""), e.location ? h("div", { class: "muted" }, t(e.location)) : null),
+          h("td", {}, typeLabel(e), e.location ? h("div", { class: "muted" }, t(e.location)) : null),
           h("td", {}, fmtDuration(e.duration_sec) || "–"),
           h("td", {}, [e.description, (e.triggers || []).map(t).join(", "), e.video || e.video_remote_id ? `[${t("video")}]` : ""].filter(Boolean).join(" · ")));
       })))
@@ -1125,15 +1145,15 @@ function weeklyChart(events, start, end) {
   // weeks start on Monday
   const monday = (d) => { const x = startOfDay(d); return addDays(x, -((x.getDay() + 6) % 7)); };
   const weeks = [];
-  for (let w = monday(start); w <= end; w = addDays(w, 7)) weeks.push({ w, absence: 0, convulsion: 0, other: 0 });
+  for (let w = monday(start); w <= end; w = addDays(w, 7)) weeks.push({ w, absence: 0, crisis: 0, other: 0 });
   for (const e of events) {
     const m = monday(fromPB(e.started_at)).getTime();
     const wk = weeks.find((x) => x.w.getTime() === m);
     if (!wk) continue;
-    const k = e.type === "absence" || e.type === "convulsion" ? e.type : "other";
+    const k = e.type === "absence" || e.type === "crisis" ? e.type : "other";
     wk[k] += e.count || 1;
   }
-  const max = Math.max(1, ...weeks.map((w) => w.absence + w.convulsion + w.other));
+  const max = Math.max(1, ...weeks.map((w) => w.absence + w.crisis + w.other));
   const W = 600, H = 200, pad = 28, bw = Math.max(4, (W - pad) / weeks.length - 4);
   const NS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(NS, "svg");
@@ -1142,27 +1162,27 @@ function weeklyChart(events, start, end) {
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", t("perWeek"));
   const css = getComputedStyle(document.documentElement);
-  const colors = { absence: css.getPropertyValue("--absence").trim(), convulsion: css.getPropertyValue("--convulsion").trim(), other: css.getPropertyValue("--other").trim() };
+  const colors = { absence: css.getPropertyValue("--absence").trim(), crisis: css.getPropertyValue("--convulsion").trim(), other: css.getPropertyValue("--other").trim() };
   const el = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (text != null) n.textContent = text; return n; };
   svg.append(el("line", { x1: pad, x2: W, y1: H, y2: H, stroke: css.getPropertyValue("--line").trim() }));
   svg.append(el("text", { x: 0, y: 12, "font-size": 11, fill: css.getPropertyValue("--muted").trim() }, String(max)));
   weeks.forEach((wk, i) => {
     const x = pad + i * ((W - pad) / weeks.length) + 2;
     let y = H;
-    for (const k of ["absence", "convulsion", "other"]) {
+    for (const k of ["absence", "crisis", "other"]) {
       if (!wk[k]) continue;
       const hgt = (wk[k] / max) * (H - 16);
       y -= hgt;
       svg.append(el("rect", { x, y, width: bw, height: hgt, rx: 2, fill: colors[k] }));
     }
-    const total = wk.absence + wk.convulsion + wk.other;
+    const total = wk.absence + wk.crisis + wk.other;
     if (total) svg.append(el("text", { x: x + bw / 2, y: y - 3, "font-size": 10, "text-anchor": "middle", fill: css.getPropertyValue("--muted").trim() }, String(total)));
     if (weeks.length <= 14 || i % Math.ceil(weeks.length / 12) === 0) {
       svg.append(el("text", { x: x + bw / 2, y: H + 16, "font-size": 10, "text-anchor": "middle", fill: css.getPropertyValue("--muted").trim() },
         wk.w.toLocaleDateString(locale(), { day: "numeric", month: "short" })));
     }
   });
-  const legend = h("div", { class: "legend" }, ["absence", "convulsion", "other"].map((k) => h("span", {}, h("i", { style: `background:${colors[k]}` }), t(k))));
+  const legend = h("div", { class: "legend" }, ["absence", "crisis", "other"].map((k) => h("span", {}, h("i", { style: `background:${colors[k]}` }), t(k))));
   return h("div", { class: "card" }, svg, legend);
 }
 

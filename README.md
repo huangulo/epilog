@@ -6,9 +6,9 @@ No ads, no subscriptions, no third-party accounts. It runs on your own server.
 
 ## What it logs
 
-- **Seizures**: absences (with a counter for clusters), convulsions, myoclonic jerks, auras. Each has time, duration, place, possible triggers, what you saw, recovery, and a **video**.
-- **Convulsion timer**: one big button. It keeps counting while you film, and warns at 5 minutes.
-- **Medicine**: set the schedule once. Today's doses appear on the home screen with *Given* / *Missed* buttons.
+- **Seizures**: absences (short, 3 to 5 seconds, with a counter for clusters), crises (longer episodes, with whether they turned into convulsions), myoclonic jerks, auras. Each has time, duration, place, possible triggers, what you saw, recovery, and a **video**.
+- **Crisis timer**: one big button. It keeps counting while you film, and warns at 5 minutes.
+- **Medicine**: set the schedule and the first dose once. Today's doses appear on the home screen with *Given* / *Missed* buttons.
 - **Screen time**, by device.
 - **Doctor appointments**, with results and prescriptions attached as PDFs or photos.
 - **Doctor report**: 30/90/180/365 days, events per week, seizure-free days, average durations, top triggers, medicine adherence, screen time on seizure days vs other days, and the full event list. Print it or save it as PDF.
@@ -18,7 +18,7 @@ Everyone signs in with their own username and password, so every entry shows who
 ## Optional extras
 
 - **SharePoint**: move videos to a SharePoint library and delete them from the server. They still play in the app, and family members never need a Microsoft login. Nightly backups go to SharePoint too.
-- **Alerts**: send new convulsions, or any type you choose, to a webhook such as n8n, then on to Telegram, WhatsApp, email and so on.
+- **Alerts**: send new crises, or any type you choose, to a webhook such as n8n, then on to Telegram, WhatsApp, email and so on.
 
 ## Quick start (Docker)
 
@@ -84,7 +84,7 @@ Set `ALERT_WEBHOOK_URL` to an n8n **Webhook** node URL (POST). Each matching new
 
 ```json
 {
-  "id": "…", "type": "convulsion", "child": "…", "started_at": "2026-12-10 21:04:00.000Z",
+  "id": "…", "type": "crisis", "convulsed": true, "child": "…", "started_at": "2026-12-10 21:04:00.000Z",
   "duration_sec": 95, "count": 1, "location": "school", "triggers": ["poor_sleep"],
   "description": "…", "logged_by": "Grandma Rosa", "link": "https://your-domain/#/entry/events/…"
 }

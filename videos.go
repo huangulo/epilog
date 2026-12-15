@@ -201,7 +201,7 @@ func offloadOne(app core.App, sp *sharepoint.Client, fsys *filesystem.System, r 
 	if started.IsZero() {
 		started = r.GetDateTime("created").Time()
 	}
-	// e.g. 2026-12-10_1432_convulsion_abc123.mp4 in a per-month folder
+	// e.g. 2026-12-10_1432_crisis_abc123.mp4 in a per-month folder
 	name := fmt.Sprintf("%s_%s_%s%s", started.UTC().Format("2006-01-02_1504"), r.GetString("type"), r.Id, path.Ext(filename))
 	sub := videoFolder + "/" + started.UTC().Format("2006-01")
 

@@ -92,7 +92,7 @@ p { margin: 0 0 12px; }
 .logbtn svg { width: 28px; height: 28px; }
 .logbtn.wide { grid-column: span 2; flex-direction: row; align-items: center; min-height: 76px; justify-content: flex-start; }
 .t-absence { background: var(--absence-bg); color: var(--absence); }
-.t-convulsion { background: var(--convulsion-bg); color: var(--convulsion); }
+.t-crisis { background: var(--convulsion-bg); color: var(--convulsion); }
 .t-dose { background: var(--dose-bg); color: var(--dose); }
 .t-screen { background: var(--screen-bg); color: var(--screen); }
 .t-appointment { background: var(--appt-bg); color: var(--appt); }

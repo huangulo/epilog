@@ -1,6 +1,6 @@
 // Network-first cache of the app shell so the app opens on a bad connection.
 // API calls and files are never cached.
-const CACHE = "epilog-v1";
+const CACHE = "epilog-v2";
 const SHELL = ["/", "/assets/app.css", "/assets/app.js", "/assets/i18n.js", "/assets/pocketbase.umd.js", "/assets/icon.svg", "/manifest.webmanifest"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
